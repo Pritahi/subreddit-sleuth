@@ -1,5 +1,6 @@
 import { reddit, redis } from '@devvit/web/server';
 import { POOL, POOL_BY_NAME } from '../../shared/pool';
+import { dayKey, hashString, mulberry32, shuffle } from './logic';
 
 // One daily round = one real Reddit post with its home subreddit hidden.
 export type DailyRound = {
@@ -18,42 +19,9 @@ export type DailyPuzzle = {
   rounds: DailyRound[];
 };
 
-// --- deterministic day-seeded RNG (mulberry32) -----------------------------
-
-function hashString(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function shuffle<T>(arr: T[], rnd: () => number): T[] {
-  const out = [...arr];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    const tmp = out[i] as T;
-    out[i] = out[j] as T;
-    out[j] = tmp;
-  }
-  return out;
-}
-
-export function dayKey(d = new Date()): string {
-  return d.toISOString().slice(0, 10); // YYYY-MM-DD in UTC
-}
+// Deterministic day-seeded helpers live in ./logic so they can be unit-tested
+// outside the Devvit runtime.
+export { dayKey };
 
 // --- fallback pack: the game must never break ------------------------------
 // Classic, well-known public Reddit posts used only if live fetching fails.

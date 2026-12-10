@@ -10,6 +10,9 @@ export default defineConfig([
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['src/server/**/*.{ts,tsx,mjs,cjs,js}'],
+    // Tests run through node's type stripping, so they import with a .ts
+    // specifier and sit outside the composite project. Lint them untyped.
+    ignores: ['src/server/**/*.test.ts'],
     languageOptions: {
       ecmaVersion: 2023,
       globals: globals.node,
@@ -64,6 +67,7 @@ export default defineConfig([
     },
     ignores: [
       '**/node_modules/**',
+      'src/server/**/*.test.ts',
       '**/dist/**',
       '**/build/**',
       'eslint.config.js',

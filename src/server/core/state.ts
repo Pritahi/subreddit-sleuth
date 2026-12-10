@@ -1,5 +1,6 @@
 import { redis } from '@devvit/web/server';
 import { dayKey } from './daily';
+import { competitionRank, nextStreak } from './logic';
 
 // Per-user daily session: which rounds were guessed and how they went.
 export type Session = {
@@ -58,12 +59,6 @@ async function saveProfile(userId: string, p: Profile): Promise<void> {
   }
 }
 
-function yesterday(date: string): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().slice(0, 10);
-}
-
 // Record a completed day: streaks, personal best, leaderboard entry.
 // Returns the updated profile. Safe to call once per user per day —
 // the session.done flag guards double-counting.
@@ -76,7 +71,7 @@ export async function recordCompletion(
   const profile = await getProfile(userId);
 
   if (profile.lastPlayed !== date) {
-    profile.streak = profile.lastPlayed === yesterday(date) ? profile.streak + 1 : 1;
+    profile.streak = nextStreak(profile.lastPlayed, date, profile.streak);
     profile.lastPlayed = date;
     if (score > profile.best) profile.best = score;
     await saveProfile(userId, profile);
@@ -96,11 +91,9 @@ export async function recordCompletion(
       await redis.zAdd(`lb:${date}`, { member: username, score });
       await redis.expire(`lb:${date}`, 60 * 60 * 72);
     }
-    const r = await redis.zRank(`lb:${date}`, username);
-    if (r !== undefined) {
-      const total = await redis.zCard(`lb:${date}`);
-      rank = total - r; // zRank is ascending; convert to 1-based descending
-    }
+    // Standard competition ranking, so tied players share the same rank.
+    const rows = await redis.zRange(`lb:${date}`, 0, -1, { by: 'rank', reverse: true });
+    rank = competitionRank(rows, username);
   } catch (err) {
     console.error('leaderboard write failed:', err);
   }

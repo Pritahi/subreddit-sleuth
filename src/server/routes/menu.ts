@@ -8,6 +8,9 @@ export const menu = new Hono();
 menu.post('/post-create', async (c) => {
   try {
     const post = await createDailyPost();
+    if (!post) {
+      return c.json<UiResponse>({ showToast: 'Today\'s case is already live.' }, 200);
+    }
     return c.json<UiResponse>(
       {
         showToast: 'Today\'s case is live!',
